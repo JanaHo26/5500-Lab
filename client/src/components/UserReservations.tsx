@@ -24,7 +24,7 @@ function UserReservations({ userId, refreshKey }: UserReservationsProps): ReactE
       {!loading && !error && reservations.length === 0 && (
         <p>No active reservations.</p>
       )}
-      <ul className={styles.list}>
+      <ul className={styles.list} role="list" aria-label="My reservations">
         {reservations.map((reservation) => (
           <li key={reservation.id} className={styles.item}>
             <div>
@@ -40,6 +40,7 @@ function UserReservations({ userId, refreshKey }: UserReservationsProps): ReactE
               type="button"
               className={styles.cancel}
               disabled={cancellingId === reservation.id}
+              aria-label={`Cancel ${resourceNames[reservation.resourceId] ?? reservation.resourceId}`}
               onClick={(): void => void cancel(reservation.id)}
             >
               {cancellingId === reservation.id ? 'Cancelling...' : 'Cancel'}

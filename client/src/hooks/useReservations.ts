@@ -126,7 +126,7 @@ export function useCreateReservation(userId: string): UseCreateReservationResult
         startTime: new Date(startTime).toISOString(),
         endTime: new Date(endTime).toISOString(),
       })
-      setSuccess(`Booked ${resource.name}.`)
+      setSuccess(`Reservation confirmed: ${resource.name}.`)
       return true
     } catch (err: unknown) {
       setError(getApiErrorMessage(err))

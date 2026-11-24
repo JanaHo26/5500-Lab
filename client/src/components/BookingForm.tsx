@@ -52,8 +52,17 @@ function BookingForm({ resource, userId, onBooked }: BookingFormProps): ReactEle
         <button type="submit" className={styles.submit} disabled={submitting}>
           {submitting ? 'Booking...' : 'Confirm booking'}
         </button>
-        {error && <p className={styles.error}>{error}</p>}
-        {success && <p className={styles.success}>{success}</p>}
+        {/* alert/status roles make screen readers announce the result */}
+        {error && (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        )}
+        {success && (
+          <p role="status" className={styles.success}>
+            {success}
+          </p>
+        )}
       </form>
     </section>
   )

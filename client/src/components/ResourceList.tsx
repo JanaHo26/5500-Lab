@@ -50,12 +50,13 @@ function ResourceList({
   return (
     <section>
       <h2>Resources</h2>
-      <div className={styles.filters}>
+      <div className={styles.filters} role="group" aria-label="Filter by type">
         {FILTERS.map((f) => (
           <button
             key={f}
             type="button"
             className={f === filter ? styles.filterActive : styles.filter}
+            aria-pressed={f === filter}
             onClick={(): void => setFilter(f)}
           >
             {f}
@@ -69,7 +70,8 @@ function ResourceList({
         <p>No resources found.</p>
       )}
 
-      <ul className={styles.grid}>
+      {/* explicit role: Safari drops the list role from styled <ul>s */}
+      <ul className={styles.grid} role="list" aria-label="Resources">
         {resources.map((resource) => (
           <li
             key={resource.id}
@@ -87,6 +89,12 @@ function ResourceList({
               type="button"
               className={styles.book}
               disabled={!resource.isAvailable}
+              // every card's button says "Book", so name the resource too
+              aria-label={
+                resource.id === selectedResourceId
+                  ? `${resource.name} selected`
+                  : `Book ${resource.name}`
+              }
               onClick={(): void => onSelect(resource)}
             >
               {resource.id === selectedResourceId ? 'Selected' : 'Book'}

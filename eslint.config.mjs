@@ -4,7 +4,16 @@ import tseslint from "typescript-eslint";
 
 // backend only: client/ has its own linter setup
 export default tseslint.config(
-  { ignores: ["dist/", "coverage/", "client/", "node_modules/"] },
+  {
+    ignores: [
+      "dist/",
+      "coverage/",
+      "client/",
+      "node_modules/",
+      "playwright-report/",
+      "test-results/",
+    ],
+  },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   {

@@ -5,7 +5,7 @@ If a request conflicts with these rules, ask me first instead of ignoring them.
 ## Tech Stack
 
 - TypeScript only, no `.js` files in `src/`. Backend: Node.js + Express + MongoDB via Mongoose.
-- Allowed packages: `typescript`, `ts-node`, `@types/node`, `express`, `@types/express`, `mongoose`, `dotenv`, `eslint`, `prettier`, for tests only (devDependencies) `jest`, `ts-jest`, `@types/jest`, `supertest`, `@types/supertest`, `mongodb-memory-server`, and for linting only `typescript-eslint`, `@eslint/js`. Ask before adding any other.
+- Allowed packages: `typescript`, `ts-node`, `@types/node`, `express`, `@types/express`, `mongoose`, `dotenv`, `eslint`, `prettier`, for tests only (devDependencies) `jest`, `ts-jest`, `@types/jest`, `supertest`, `@types/supertest`, `mongodb-memory-server`, for linting only `typescript-eslint`, `@eslint/js`, and for E2E only `@playwright/test`. Ask before adding any other.
 
 ## Architecture
 
@@ -34,6 +34,14 @@ If a request conflicts with these rules, ask me first instead of ignoring them.
 - `src/app.ts` only listens and connects when run directly, so tests import `app` without side effects. Keep it that way.
 - Don't write only happy-path tests. Every new service function also needs tests for missing/invalid input, exact boundaries (to the millisecond for times), not-found ids, and concurrent calls where data can conflict.
 - A failing test that exposes a real bug means fixing the code, not loosening the test.
+
+## E2E tests (Playwright + BDD)
+
+- Acceptance criteria live in `e2e/scenarios/reservation.feature` (Gherkin). Write or update the scenario first, then the spec in `e2e/*.spec.ts`. Each Gherkin step is a `test.step` with the same wording.
+- Locators must be user-facing: `getByRole`, `getByLabel`, `getByText`. No CSS classes, ids or XPath. If a test can't find an element that way, fix the UI's semantics (labels, roles, `aria-label`) instead of reaching for a brittle selector.
+- Use `await expect(...)` assertions for anything async. Never use fixed sleeps.
+- `npm run test:e2e` boots both servers via `playwright.config.ts`: `e2e/support/server.ts` (real Express app + in-memory MongoDB with seed data, port 3100) and the Vite dev server on 5174 proxying to it. Every test calls `POST /api/__e2e__/reset` first. That route exists only in the E2E server, never in `src/`.
+- Tests run one at a time (`workers: 1`) because they share one database.
 
 ## CI (.github/workflows/ci.yml)
 

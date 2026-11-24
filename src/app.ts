@@ -2,7 +2,7 @@ import { webcrypto } from "crypto";
 
 // node 18 doesn't have the global crypto object that mongoose needs, so we add it here
 if (typeof globalThis.crypto === "undefined") {
-  (globalThis as { crypto?: typeof webcrypto }).crypto = webcrypto;
+  (globalThis as unknown as { crypto?: typeof webcrypto }).crypto = webcrypto;
 }
 
 import express, { Express } from "express";

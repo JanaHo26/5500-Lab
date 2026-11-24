@@ -22,3 +22,9 @@ coverage
 # CI auto-heal output
 test-results.log
 fix-summary.md
+
+# Playwright output
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
