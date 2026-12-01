@@ -254,6 +254,7 @@ describe("reservation.service — invalid input", () => {
         BASE,
         BASE + HOUR
       );
+      // eslint-disable-next-line security/detect-object-injection -- field is a fixed literal from it.each
       delete input[field];
 
       await expect(

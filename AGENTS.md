@@ -5,7 +5,7 @@ If a request conflicts with these rules, ask me first instead of ignoring them.
 ## Tech Stack
 
 - TypeScript only, no `.js` files in `src/`. Backend: Node.js + Express + MongoDB via Mongoose.
-- Allowed packages: `typescript`, `ts-node`, `@types/node`, `express`, `@types/express`, `mongoose`, `dotenv`, `eslint`, `prettier`, for tests only (devDependencies) `jest`, `ts-jest`, `@types/jest`, `supertest`, `@types/supertest`, `mongodb-memory-server`, for linting only `typescript-eslint`, `@eslint/js`, and for E2E only `@playwright/test`. Ask before adding any other.
+- Allowed packages: `typescript`, `ts-node`, `@types/node`, `express`, `@types/express`, `mongoose`, `dotenv`, `jsonwebtoken` (+ `@types/jsonwebtoken`), `eslint`, `eslint-plugin-security`, `prettier`, for tests only (devDependencies) `jest`, `ts-jest`, `@types/jest`, `supertest`, `@types/supertest`, `mongodb-memory-server`, for linting only `typescript-eslint`, `@eslint/js`, and for E2E only `@playwright/test`. Ask before adding any other.
 
 ## Architecture
 
@@ -34,6 +34,18 @@ If a request conflicts with these rules, ask me first instead of ignoring them.
 - `src/app.ts` only listens and connects when run directly, so tests import `app` without side effects. Keep it that way.
 - Don't write only happy-path tests. Every new service function also needs tests for missing/invalid input, exact boundaries (to the millisecond for times), not-found ids, and concurrent calls where data can conflict.
 - A failing test that exposes a real bug means fixing the code, not loosening the test.
+
+## Security rules (see docs/security-audit.md)
+
+- Every route that reads or changes a user's data runs `requireAuth` (src/middleware/auth.ts). The user id comes **only** from `req.user` (the verified JWT), never from `req.body`, `req.query` or `req.params`.
+- Routes on a specific reservation also run `requireReservationOwner`; `/reservations/user/:userId` runs `requireSelf`. New owner-scoped resources need the same kind of check (no IDOR).
+- Every JSON route declares its fields with `validateBody` (src/middleware/sanitize.ts): only listed fields, strings with a max length. Never pass `req.body` straight into a Mongoose query or `create`.
+- Don't remove `sanitizeRequest`, the 10kb body limit or `securityHeaders` from src/app.ts.
+- Secrets come from env only (`JWT_SECRET` ≥ 32 chars, `MONGODB_URI`). Never commit `.env` or `client/.env.local`, and never log tokens.
+- No shell string interpolation: use `execFileSync(cmd, [args])` instead of `execSync(`...${x}...`)`.
+- `npm run lint` runs eslint-plugin-security with `--max-warnings 0`. Fix findings; only suppress a real false positive, on that one line, with `-- <reason>`.
+- CI fails on any `npm audit` advisory rated high or critical. Don't lower the level to get a build through.
+- Every security fix gets a regression test in `src/routes/__tests__/security.routes.test.ts`.
 
 ## E2E tests (Playwright + BDD)
 

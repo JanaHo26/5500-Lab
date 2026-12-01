@@ -1,6 +1,7 @@
 // @ts-check
 import eslint from "@eslint/js";
 import tseslint from "typescript-eslint";
+import pluginSecurity from "eslint-plugin-security";
 
 // backend only: client/ has its own linter setup
 export default tseslint.config(
@@ -16,6 +17,9 @@ export default tseslint.config(
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
+  // OWASP-style checks: unsafe regex, eval, child_process, fs paths, timing
+  // attacks, object injection, etc. (Lab 10)
+  pluginSecurity.configs.recommended,
   {
     rules: {
       // AGENTS.md: never use `any`

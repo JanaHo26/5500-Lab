@@ -21,6 +21,35 @@ export type {
 // Relative base URL: in dev the Vite proxy forwards /api to localhost:3000.
 const api: AxiosInstance = axios.create({ baseURL: '/api/v1' })
 
+// There's no login screen yet: a dev token from `npm run token` is read from
+// client/.env.local and sent with every request. The backend decides who the
+// user is from this token, never from the request body.
+const accessToken: string | undefined = import.meta.env.VITE_API_TOKEN
+
+api.interceptors.request.use((config) => {
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`
+  }
+  return config
+})
+
+/**
+ * The signed-in user's id, read from the token's `sub` claim. This is only
+ * for display and for building URLs: the server verifies the signature and
+ * rejects anything that doesn't match, so decoding here is safe.
+ */
+export function getCurrentUserId(): string | null {
+  if (!accessToken) return null
+  try {
+    const payload = accessToken.split('.')[1]
+    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'))
+    const sub: unknown = (JSON.parse(json) as { sub?: unknown }).sub
+    return typeof sub === 'string' ? sub : null
+  } catch {
+    return null
+  }
+}
+
 /** Pulls the API's ErrorResponse message out of a failed request, so components don't touch axios. */
 export function getApiErrorMessage(error: unknown): string {
   if (axios.isAxiosError<ErrorResponse>(error)) {

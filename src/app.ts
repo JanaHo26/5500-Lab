@@ -11,6 +11,9 @@ import healthRoutes from "./routes/health.routes";
 import resourceRoutes from "./routes/resource.routes";
 import reservationRoutes from "./routes/reservation.routes";
 import { errorHandler } from "./middleware/errorHandler";
+import { sanitizeRequest } from "./middleware/sanitize";
+import { securityHeaders } from "./middleware/securityHeaders";
+import { getJwtSecret } from "./services/token.service";
 import { connectDB } from "./config/db";
 
 dotenv.config();
@@ -18,7 +21,12 @@ dotenv.config();
 const app: Express = express();
 const PORT: number = Number(process.env.PORT) || 3000;
 
-app.use(express.json());
+// don't advertise the framework (fingerprinting)
+app.disable("x-powered-by");
+app.use(securityHeaders);
+// reservation bodies are tiny; a small limit blunts oversized-payload DoS
+app.use(express.json({ limit: "10kb" }));
+app.use(sanitizeRequest);
 
 app.use("/api/v1", healthRoutes);
 app.use("/api/v1", resourceRoutes);
@@ -28,6 +36,8 @@ app.use("/api/v1", reservationRoutes);
 app.use(errorHandler);
 
 async function startServer(): Promise<void> {
+  // fail fast on a missing or weak secret instead of on the first request
+  getJwtSecret();
   await connectDB();
 
   app.listen(PORT, () => {

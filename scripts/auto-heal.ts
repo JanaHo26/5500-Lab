@@ -10,7 +10,7 @@
  * Exit code 0 = tests pass after the patch (the workflow then opens a PR).
  * Writes fix-summary.md, which becomes the PR description.
  */
-import { execSync } from "child_process";
+import { execFileSync, execSync } from "child_process";
 import { existsSync, readFileSync, writeFileSync } from "fs";
 
 const ENDPOINT =
@@ -59,6 +59,13 @@ interface ChatResponse {
   choices?: { message?: { content?: string } }[];
 }
 
+// git commands get their arguments as an array (no shell), so a branch or
+// file name containing shell characters can't inject a command (CWE-78)
+function git(args: string[]): string {
+  return execFileSync("git", args, { encoding: "utf8", stdio: "pipe" });
+}
+
+// only for TEST_COMMAND, which is a fixed string set by the workflow
 function sh(command: string): string {
   return execSync(command, { encoding: "utf8", stdio: "pipe" });
 }
@@ -75,12 +82,14 @@ function tail(text: string, max: number): string {
 // most likely introduced); if the PR touched none, the src/ files that
 // appear in the failure log's stack traces
 function findEditableFiles(log: string): string[] {
-  const fromDiff = sh(`git diff --name-only origin/${BASE_REF}...HEAD -- src`)
+  const fromDiff = git(["diff", "--name-only", `origin/${BASE_REF}...HEAD`, "--", "src"])
     .split("\n")
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- path comes from git diff output
     .filter((p) => p.endsWith(".ts") && !isTestFile(p) && existsSync(p));
   if (fromDiff.length > 0) return fromDiff;
 
   const fromLog = log.match(/src\/[\w./-]+\.ts/g) ?? [];
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- regex only matches src/**/*.ts paths
   return [...new Set(fromLog)].filter((p) => !isTestFile(p) && existsSync(p));
 }
 
@@ -92,11 +101,12 @@ function failingTestNames(log: string): string {
 }
 
 function fileBlock(path: string): string {
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- only called with paths from findEditableFiles
   return `--- ${path} ---\n${readFileSync(path, "utf8")}`;
 }
 
 function buildPrompt(log: string, editable: string[]): string {
-  const diff = sh(`git diff origin/${BASE_REF}...HEAD -- src`);
+  const diff = git(["diff", `origin/${BASE_REF}...HEAD`, "--", "src"]);
   const fixedParts = [
     INSTRUCTION,
     `## Diff of this branch against ${BASE_REF} (where the bug was likely introduced)`,
@@ -171,6 +181,9 @@ function applyPatch(patch: ModelPatch, editable: string[]): string[] {
       console.warn(`Skipping ${file.path}: not an editable source file.`);
       continue;
     }
+    // the allowlist check above is what stops the model from writing outside
+    // the files it was given (path traversal, test files, workflow files)
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- path is on the editable allowlist
     writeFileSync(file.path, file.content);
     applied.push(file.path);
   }
@@ -192,7 +205,7 @@ function writeSummary(
   passed: boolean,
   attempts: number
 ): void {
-  const diff = sh(`git diff -- ${changed.join(" ")}`);
+  const diff = git(["diff", "--", ...changed]);
   const body = `## Auto-heal patch
 
 This PR was opened automatically by the \`auto-fix\` job after Jest failed on
@@ -226,6 +239,7 @@ async function main(): Promise<void> {
     );
   }
 
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- LOG_PATH is set by the workflow
   let log = readFileSync(LOG_PATH, "utf8");
   const editable = findEditableFiles(log);
   if (editable.length === 0) {

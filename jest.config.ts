@@ -15,6 +15,7 @@ const config: Config = {
   collectCoverageFrom: [
     "src/services/**/*.ts",
     "src/controllers/**/*.ts",
+    "src/middleware/**/*.ts",
     "!src/**/__tests__/**",
   ],
   coverageThreshold: {

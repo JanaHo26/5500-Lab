@@ -2,6 +2,9 @@ import mongoose from "mongoose";
 import { randomUUID } from "crypto";
 import os from "os";
 
+// a fixed test-only signing key; real ones come from .env and are never committed
+process.env.JWT_SECRET ??= "test-only-jwt-secret-at-least-32-characters-long";
+
 // globalSetup.ts starts one in-memory MongoDB for the whole run. Each test
 // file connects to its own randomly named database on it, so files running in
 // parallel never see each other's data and tests never touch the real

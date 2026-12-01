@@ -12,8 +12,9 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { e2eAuthHeader } from "./support/auth";
 
-// App.tsx books everything as this user (there's no login yet)
+// the React app is signed in as this user (token set in playwright.config.ts)
 const STUDENT_ID = "user-456";
 const OTHER_STUDENT_ID = "user-789";
 
@@ -48,7 +49,9 @@ async function activeReservationsOf(
   request: APIRequestContext,
   userId: string
 ): Promise<ReservationDTO[]> {
-  const res = await request.get(`/api/v1/reservations/user/${userId}`);
+  const res = await request.get(`/api/v1/reservations/user/${userId}`, {
+    headers: e2eAuthHeader(userId),
+  });
   expect(res.ok()).toBeTruthy();
   return (await res.json()) as ReservationDTO[];
 }
@@ -164,7 +167,8 @@ test.describe("Feature: Campus Resource Reservation Engine", () => {
           [tomorrowAt("14:00"), tomorrowAt("15:00")]
         );
         const res = await request.post("/api/v1/reservations", {
-          data: { resourceId: printer?.id, userId: OTHER_STUDENT_ID, startTime, endTime },
+          headers: e2eAuthHeader(OTHER_STUDENT_ID),
+          data: { resourceId: printer?.id, startTime, endTime },
         });
         expect(res.status()).toBe(201);
       }
