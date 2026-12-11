@@ -15,7 +15,7 @@ If a request conflicts with these rules, ask me first instead of ignoring them.
 - **models/** — Mongoose schemas.
 - **types/** — API types shared with the client. The client imports these files, so they must not import mongoose, express or models.
 - **errors/** — `AppError.ts`: expected errors are thrown as `AppError` subclasses (`ValidationError`, `ConflictError`, `NotFoundError`).
-- **middleware/** — `errorHandler.ts` is the only place errors become responses: `AppError` keeps its status, anything else is a 500, always `{ code, message }`.
+- **middleware/** — `errorHandler.ts` is the only place errors become responses: `AppError` keeps its status, anything else is a 500, always `{ code, message }`. `auth.ts` and `sanitize.ts` may call services, never models.
 - **config/** — env variables, DB connection.
 
 ## Coding Standards
@@ -28,9 +28,10 @@ If a request conflicts with these rules, ask me first instead of ignoring them.
 
 ## Testing
 
-- Jest + ts-jest. Run `npm test`; `npm run test:coverage` must stay at 80%+ statements and branches for `src/services/` and `src/controllers/`.
+- `npm test` runs every suite: Jest (unit + Supertest integration) and then Playwright E2E. `npm run test:unit` runs Jest only. `npm run test:coverage` must stay at 80%+ statements and branches for `src/services/`, `src/controllers/` and `src/middleware/`.
 - Tests live next to the code: `src/services/__tests__/`, `src/routes/__tests__/` (Supertest against `app`), `src/controllers/__tests__/`.
-- `src/test/setup.ts` gives every test file its own `mongodb-memory-server` and clears it between tests. Never point tests at the real `MONGODB_URI`.
+- `src/test/globalSetup.ts` starts one `mongodb-memory-server` for the whole run. `src/test/setup.ts` gives each test file its own database on it and clears it between tests. Never point tests at the real `MONGODB_URI`.
+- Keep `runtimeAdapters: { os }` in the `mongoose.connect` call in `src/test/setup.ts`. MongoDB driver 7.6+ loads `os` with a dynamic `import()` that silently fails inside Jest, and MongoDB 8 then rejects the connection with "Missing required sub-document 'driver'". When a connection hangs or times out in tests, shorten `serverSelectionTimeoutMS` to see the real error before changing anything else.
 - `src/app.ts` only listens and connects when run directly, so tests import `app` without side effects. Keep it that way.
 - Don't write only happy-path tests. Every new service function also needs tests for missing/invalid input, exact boundaries (to the millisecond for times), not-found ids, and concurrent calls where data can conflict.
 - A failing test that exposes a real bug means fixing the code, not loosening the test.
@@ -57,7 +58,7 @@ If a request conflicts with these rules, ask me first instead of ignoring them.
 
 ## CI (.github/workflows/ci.yml)
 
-- Every push to `main` and every PR into `main` runs `npm ci`, `npm run lint` (config in `eslint.config.mjs`) and `npm test`. Keep both green before merging.
+- Every push to `main` and every PR into `main` runs `npm audit --audit-level=high`, `npm run lint` (config in `eslint.config.mjs`), `npm run test:unit`, then a separate `e2e` job with Playwright on Chromium, Firefox and WebKit. Keep all of them green before merging.
 - If Jest fails on a PR, the `auto-fix` job runs `scripts/auto-heal.ts`: it sends the failure log, the PR's `src/` diff and the changed source files to an AI model, applies the patch to non-test `src/` files only, re-runs Jest, and opens a PR from `fix/auto-heal-<run id>` into the broken branch.
 - The model key is the `AI_API_KEY` repo secret (free Google Gemini key by default; `AI_MODEL` / `AI_ENDPOINT` repo variables switch providers). Never put keys in code.
 - Auto-heal PRs are never merged unreviewed: check the diff fixes the root cause, that no test was changed or weakened, and record that review in the PR's Audit Log section.

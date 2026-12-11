@@ -1,10 +1,6 @@
-import { useEffect, useState, type ReactElement } from 'react'
-import {
-  fetchResources,
-  getApiErrorMessage,
-  type Resource,
-  type ResourceType,
-} from '../api/campushubApi'
+import { useState, type ReactElement } from 'react'
+import type { Resource, ResourceType } from '../api/campushubApi'
+import { useResources } from '../hooks/useResources'
 import styles from './ResourceList.module.css'
 
 type ResourceFilter = 'ALL' | ResourceType
@@ -21,31 +17,9 @@ function ResourceList({
   onSelect,
 }: ResourceListProps): ReactElement {
   const [filter, setFilter] = useState<ResourceFilter>('ALL')
-  const [resources, setResources] = useState<Resource[]>([])
-  const [loading, setLoading] = useState<boolean>(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let ignore = false
-
-    async function load(): Promise<void> {
-      setLoading(true)
-      setError(null)
-      try {
-        const data = await fetchResources(filter === 'ALL' ? undefined : filter)
-        if (!ignore) setResources(data)
-      } catch (err: unknown) {
-        if (!ignore) setError(getApiErrorMessage(err))
-      } finally {
-        if (!ignore) setLoading(false)
-      }
-    }
-
-    void load()
-    return (): void => {
-      ignore = true
-    }
-  }, [filter])
+  const { resources, loading, error } = useResources(
+    filter === 'ALL' ? undefined : filter,
+  )
 
   return (
     <section>

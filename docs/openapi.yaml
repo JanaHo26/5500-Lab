@@ -2,7 +2,11 @@ openapi: 3.0.3
 info:
   title: CampusHub Reservation API
   version: 1.0.0
-  description: API specification for managing campus resources and time-slotted reservations.
+  description: |
+    API specification for managing campus resources and time-slotted reservations.
+    Reservation endpoints require a JWT bearer token (HS256, issuer `campushub`,
+    audience `campushub-api`). The user is always taken from the token's `sub`
+    claim. See docs/security-audit.md.
 servers:
   - url: http://localhost:3000/api/v1
     description: Local Development Server
@@ -13,6 +17,8 @@ paths:
       summary: List all resources
       description: Returns all campus resources, optionally filtered by type and/or availability. Filters may be combined.
       operationId: listResources
+      # public: the resource catalog needs no login
+      security: []
       parameters:
         - name: type
           in: query
@@ -46,8 +52,10 @@ paths:
   /reservations:
     post:
       summary: Create a new reservation
-      description: Creates a time-slotted reservation for a resource. Fails with 409 if the resource already has a PENDING or CONFIRMED reservation overlapping the requested time block; CANCELLED reservations do not block.
+      description: Creates a time-slotted reservation for the authenticated user. Fails with 409 if the resource already has a PENDING or CONFIRMED reservation overlapping the requested time block; CANCELLED reservations do not block.
       operationId: createReservation
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -62,7 +70,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/Reservation"
         "400":
-          description: Invalid or missing fields in the request body.
+          description: Invalid or missing fields, unknown fields, operator keys (`$...`) or malformed JSON.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: The body's userId names a different user than the token.
           content:
             application/json:
               schema:
@@ -79,6 +95,8 @@ paths:
       summary: Cancel a reservation
       description: Sets the reservation's status to CANCELLED, which frees its time block for new bookings. Idempotent — cancelling an already-cancelled reservation returns it unchanged with 200.
       operationId: cancelReservation
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -93,6 +111,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Reservation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: The reservation belongs to another user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: No reservation exists with the given ID.
           content:
@@ -105,6 +131,8 @@ paths:
       summary: Get active reservations for a user
       description: Fetches all active (non-cancelled) reservations belonging to the given student.
       operationId: getUserReservations
+      security:
+        - bearerAuth: []
       parameters:
         - name: userId
           in: path
@@ -121,8 +149,30 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Reservation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: userId is not the authenticated user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Unauthorized:
+      description: Missing, malformed, expired or invalid bearer token.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
   schemas:
     ResourceType:
       type: string
@@ -160,15 +210,18 @@ components:
       type: object
       required:
         - resourceId
-        - userId
         - startTime
         - endTime
+      additionalProperties: false
       properties:
         resourceId:
           type: string
+          maxLength: 64
           example: res-101
         userId:
           type: string
+          maxLength: 64
+          description: Optional. If given it must equal the token's user, otherwise 403.
           example: user-456
         startTime:
           type: string

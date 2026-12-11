@@ -147,3 +147,19 @@ export async function getActiveReservationsForUser(
   });
   return results.map(toDTO);
 }
+
+/**
+ * The user id that owns a reservation, for authorization checks.
+ * Throws NotFoundError for a malformed or unknown id.
+ */
+export async function getReservationOwnerId(id: string): Promise<string> {
+  if (!Types.ObjectId.isValid(id)) {
+    throw new NotFoundError("No reservation found with id " + id);
+  }
+
+  const reservation = await Reservation.findById(id).select("userId").lean();
+  if (!reservation) {
+    throw new NotFoundError("No reservation found with id " + id);
+  }
+  return reservation.userId;
+}

@@ -374,3 +374,35 @@ All files    | 100 % Stmts | 98.7 % Branch | 100 % Funcs | 100 % Lines
 $ npm run test:e2e
 4 passed  (Chrome; Firefox and WebKit run the same specs locally)
 ```
+
+## 5. Re-scan for the v1.0.0 release (2026-12-09)
+
+`npm audit --audit-level=high` **failed** again, nine days after the Lab 10
+fix. Two new critical advisories had been published for the MongoDB Node.js
+driver below 7.8.0:
+
+- [GHSA-qmhq-mh7j-xr7c](https://github.com/advisories/GHSA-qmhq-mh7j-xr7c): SRV validation can redirect database traffic outside the expected domain
+- [GHSA-77w5-j825-v4qm](https://github.com/advisories/GHSA-77w5-j825-v4qm): a timeout can expose other users' database replies
+
+The production driver (`mongoose` → `mongodb@7.9.1`) was **not** affected.
+The vulnerable copy was `mongodb@7.5.0`, bundled by the dev-only
+`mongodb-memory-server@11` used to run the tests.
+
+**Fix:** `mongodb-memory-server` 11.3.0 → **12.0.0**. It's a major version,
+but the API we use (`MongoMemoryServer.create`, `getUri`, `stop`) is
+unchanged, and it requires Node ≥ 20.19 (we use 22). Both now share
+`mongodb@7.9.1`. The default test MongoDB binary moves to 8.3.16, so the first
+test run downloads it once.
+
+```text
+$ npm audit --audit-level=high      # after
+18 moderate severity vulnerabilities   (same dev-only Jest chain as above)
+exit 0
+
+$ npm run test:unit
+Tests: 116 passed, 116 total
+```
+
+This is exactly what the CI audit gate is for: a dependency that was clean
+when the code was written became critical with no code change. The next push
+would have failed CI until it was fixed.

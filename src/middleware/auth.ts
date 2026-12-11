@@ -1,12 +1,10 @@
 import { Request, Response, NextFunction } from "express";
-import { Types } from "mongoose";
 import "../types/auth";
 import { AuthUser } from "../types/auth";
-import { Reservation } from "../models/Reservation.model";
 import { verifyAccessToken } from "../services/token.service";
+import { getReservationOwnerId } from "../services/reservation.service";
 import {
   ForbiddenError,
-  NotFoundError,
   UnauthorizedError,
 } from "../errors/AppError";
 
@@ -76,19 +74,12 @@ export async function requireReservationOwner(
   next: NextFunction,
 ): Promise<void> {
   const caller = currentUser(req);
-  const id = req.params.id;
 
-  // a malformed id can't belong to anyone; answer like a missing reservation
-  if (typeof id !== "string" || !Types.ObjectId.isValid(id)) {
-    throw new NotFoundError("No reservation found with id " + String(id));
-  }
+  // the lookup lives in the service layer (the only layer that talks to the
+  // database); it throws 404 for a malformed or unknown id
+  const ownerId = await getReservationOwnerId(String(req.params.id));
 
-  const reservation = await Reservation.findById(id).select("userId").lean();
-  if (!reservation) {
-    throw new NotFoundError("No reservation found with id " + id);
-  }
-
-  if (reservation.userId !== caller.id) {
+  if (ownerId !== caller.id) {
     throw new ForbiddenError("You can only cancel your own reservations.");
   }
   next();
