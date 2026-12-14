@@ -6,7 +6,7 @@ TypeScript app: a React client, an Express + MongoDB API, and a test and CI
 pipeline built over CS 5500 with AI coding agents steered by
 [`AGENTS.md`](AGENTS.md).
 
-> **Screencast (5 min):** _add your video link here_
+> **Screencast (5 min):** https://drive.google.com/file/d/1J2BcaBP12kjjlFvRkzZZ4osj2_Qxwl9-/view?usp=sharing
 >
 > **Release:** `v1.0.0`
 
